@@ -1,0 +1,28 @@
+# Integration Test Dependencies
+# Governance OS v9.0
+
+# HTTP Client
+aiohttp>=3.8.0
+aiohttp-retry>=2.8.0
+
+# Database
+asyncpg>=0.28.0
+psycopg2-binary>=2.9.0
+
+# Message Queue
+aiokafka>=0.8.0
+kafka-python>=2.0.0
+
+# Cache
+redis>=4.5.0
+
+# Testing
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-timeout>=2.1.0
+pytest-html>=3.2.0
+pytest-json-report>=1.5.0
+
+# Utilities
+python-dateutil>=2.8.0
+pytz>=2023.3

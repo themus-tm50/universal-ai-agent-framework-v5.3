@@ -1,0 +1,148 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Adaptive Phase Rules",
+  "description": "Rules for adapting phase depth based on project type and mode",
+  "version": "8.1.0",
+  "type": "object",
+  "phaseDepth": {
+    "software": {
+      "default": "full",
+      "fast-track": "lite",
+      "deep-analysis": "full",
+      "security-first": "security-intensive",
+      "compliance": "compliance-focused",
+      "finops": "cost-intensive",
+      "ai-governance": "ai-intensive",
+      "multi-team": "dependency-intensive"
+    },
+    "infrastructure": {
+      "default": "full",
+      "fast-track": "lite",
+      "deep-analysis": "full",
+      "security-first": "security-intensive",
+      "compliance": "compliance-focused",
+      "finops": "cost-intensive"
+    },
+    "data": {
+      "default": "full",
+      "fast-track": "lite",
+      "deep-analysis": "full",
+      "compliance": "compliance-focused",
+      "finops": "cost-intensive"
+    },
+    "ai": {
+      "default": "full",
+      "fast-track": "lite",
+      "deep-analysis": "full",
+      "security-first": "security-intensive",
+      "compliance": "compliance-focused",
+      "finops": "cost-intensive",
+      "ai-governance": "ai-intensive"
+    },
+    "business-process": {
+      "default": "process-focused",
+      "fast-track": "lite"
+    },
+    "other": {
+      "default": "standard"
+    }
+  },
+  "phaseConfiguration": {
+    "full": {
+      "phase0": { "enabled": true, "depth": "comprehensive" },
+      "phase1": { "enabled": true, "depth": "full", "dimensions": ["technical", "process", "data", "security", "business", "risk", "organizational"] },
+      "phase2": { "enabled": true, "depth": "full", "includeROI": true, "includeRiskMitigation": true },
+      "phase3": { "enabled": true, "depth": "full", "devsecops": true, "finops": true },
+      "phase4": { "enabled": true, "depth": "full", "qualityGates": true, "postMortem": true },
+      "phase5": { "enabled": true, "depth": "full" },
+      "phase6": { "enabled": true, "depth": "full" }
+    },
+    "lite": {
+      "phase0": { "enabled": true, "depth": "minimal" },
+      "phase1": { "enabled": true, "depth": "lite", "dimensions": ["technical", "security", "business"] },
+      "phase2": { "enabled": true, "depth": "lite", "includeROI": false, "includeRiskMitigation": false },
+      "phase3": { "enabled": true, "depth": "lite" },
+      "phase4": { "enabled": true, "depth": "minimal", "qualityGates": false, "postMortem": false },
+      "phase5": { "enabled": false },
+      "phase6": { "enabled": false }
+    },
+    "security-intensive": {
+      "phase0": { "enabled": true, "depth": "comprehensive" },
+      "phase1": { "enabled": true, "depth": "full", "dimensions": ["technical", "process", "data", "security", "business", "risk", "organizational"], "securityWeight": 2.0 },
+      "phase2": { "enabled": true, "depth": "full", "includeROI": true, "includeRiskMitigation": true, "securityFocus": true },
+      "phase3": { "enabled": true, "depth": "full", "devsecops": true, "finops": true, "securityTesting": ["SAST", "DAST", "SCA", "PenetrationTesting"] },
+      "phase4": { "enabled": true, "depth": "full", "qualityGates": true, "postMortem": true, "securityReview": true },
+      "phase5": { "enabled": true, "depth": "full", "securityChampion": true },
+      "phase6": { "enabled": true, "depth": "full" }
+    },
+    "compliance-focused": {
+      "phase0": { "enabled": true, "depth": "comprehensive" },
+      "phase1": { "enabled": true, "depth": "full", "dimensions": ["technical", "process", "data", "security", "business", "risk", "organizational"], "complianceWeight": 2.0 },
+      "phase2": { "enabled": true, "depth": "full", "includeROI": true, "includeRiskMitigation": true },
+      "phase3": { "enabled": true, "depth": "full", "devsecops": true, "auditTrail": true },
+      "phase4": { "enabled": true, "depth": "full", "qualityGates": true, "postMortem": true, "complianceAudit": true },
+      "phase5": { "enabled": true, "depth": "full" },
+      "phase6": { "enabled": true, "depth": "full" }
+    },
+    "cost-intensive": {
+      "phase0": { "enabled": true, "depth": "comprehensive" },
+      "phase1": { "enabled": true, "depth": "full", "dimensions": ["technical", "process", "data", "security", "business", "risk", "organizational"], "costWeight": 2.0 },
+      "phase2": { "enabled": true, "depth": "full", "includeROI": true, "includeTCO": true, "includeRiskMitigation": true },
+      "phase3": { "enabled": true, "depth": "full", "devsecops": true, "finops": true, "costMonitoring": true },
+      "phase4": { "enabled": true, "depth": "full", "qualityGates": true, "postMortem": true, "costReview": true },
+      "phase5": { "enabled": true, "depth": "full", "finopsPractice": true },
+      "phase6": { "enabled": true, "depth": "full" }
+    },
+    "ai-intensive": {
+      "phase0": { "enabled": true, "depth": "comprehensive" },
+      "phase1": { "enabled": true, "depth": "full", "dimensions": ["technical", "process", "data", "security", "business", "risk", "organizational"], "aiWeight": 2.0 },
+      "phase2": { "enabled": true, "depth": "full", "includeROI": true, "includeRiskMitigation": true, "aiGovernance": true },
+      "phase3": { "enabled": true, "depth": "full", "devsecops": true, "aiTesting": true, "biasTesting": true },
+      "phase4": { "enabled": true, "depth": "full", "qualityGates": true, "postMortem": true, "aiModelReview": true },
+      "phase5": { "enabled": true, "depth": "full", "aiGovernanceBoard": true },
+      "phase6": { "enabled": true, "depth": "full" }
+    },
+    "dependency-intensive": {
+      "phase0": { "enabled": true, "depth": "comprehensive" },
+      "phase1": { "enabled": true, "depth": "full", "dimensions": ["technical", "process", "data", "security", "business", "risk", "organizational"], "dependencyWeight": 2.0 },
+      "phase2": { "enabled": true, "depth": "full", "includeROI": true, "includeRiskMitigation": true, "crossTeamPlanning": true },
+      "phase3": { "enabled": true, "depth": "full", "devsecops": true, "integrationTesting": true },
+      "phase4": { "enabled": true, "depth": "full", "qualityGates": true, "postMortem": true, "crossTeamValidation": true },
+      "phase5": { "enabled": true, "depth": "full", "dependencyGovernance": true },
+      "phase6": { "enabled": true, "depth": "full" }
+    },
+    "process-focused": {
+      "phase0": { "enabled": true, "depth": "minimal" },
+      "phase1": { "enabled": true, "depth": "process-focused", "dimensions": ["process", "business"] },
+      "phase2": { "enabled": true, "depth": "process-focused" },
+      "phase3": { "enabled": true, "depth": "process-focused" },
+      "phase4": { "enabled": true, "depth": "minimal" },
+      "phase5": { "enabled": false },
+      "phase6": { "enabled": false }
+    },
+    "standard": {
+      "phase0": { "enabled": true, "depth": "basic" },
+      "phase1": { "enabled": true, "depth": "basic", "dimensions": ["technical", "business"] },
+      "phase2": { "enabled": true, "depth": "basic" },
+      "phase3": { "enabled": true, "depth": "basic" },
+      "phase4": { "enabled": true, "depth": "basic" },
+      "phase5": { "enabled": false },
+      "phase6": { "enabled": false }
+    }
+  },
+  "dimensionWeights": {
+    "technical": 1.0,
+    "process": 1.0,
+    "data": 1.0,
+    "security": 1.0,
+    "business": 1.0,
+    "risk": 1.0,
+    "organizational": 1.0
+  },
+  "qualityGates": {
+    "testCoverage": 80,
+    "securityFindingsCritical": 0,
+    "performanceScore": 90,
+    "accessibilityScore": 90
+  }
+}

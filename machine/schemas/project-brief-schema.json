@@ -1,0 +1,163 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Universal Enterprise AI Architect - Project Brief Schema",
+  "description": "Schema for project brief that supports all project types in the Universal Enterprise AI Architect v8.1 framework",
+  "version": "8.1.0",
+  "type": "object",
+  "properties": {
+    "projectName": {
+      "type": "string",
+      "description": "Name of the project",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "projectType": {
+      "type": "string",
+      "enum": [
+        "software",
+        "infrastructure",
+        "data",
+        "ai",
+        "business-process",
+        "other"
+      ],
+      "description": "Type of project - determines discovery depth and phase configuration"
+    },
+    "description": {
+      "type": "string",
+      "description": "Brief description of the project"
+    },
+    "size": {
+      "type": "string",
+      "enum": ["xs", "small", "medium", "large", "enterprise"],
+      "description": "Project size affecting resource allocation and governance level"
+    },
+    "impact": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "critical"],
+      "description": "Business impact level"
+    },
+    "teamSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "description": "Number of team members"
+    },
+    "technologies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of technologies used in the project"
+    },
+    "budget": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Project budget in local currency"
+    },
+    "cloudCostMonthly": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Estimated monthly cloud cost"
+    },
+    "timelineMonths": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 60,
+      "description": "Project timeline in months"
+    },
+    "stakeholders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of stakeholder names/emails"
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of project dependencies (other projects, services, libraries)"
+    },
+    "complianceRequired": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["ISO27001", "PDPA", "PCI-DSS", "HIPAA", "SOC2", "GDPR", "NIST", "OTHER"]
+      },
+      "description": "Required compliance standards"
+    },
+    "hasAI": {
+      "type": "boolean",
+      "description": "Whether the project involves AI/ML components"
+    },
+    "hasSensitiveData": {
+      "type": "boolean",
+      "description": "Whether the project handles sensitive/personal data"
+    },
+    "isMultiTeam": {
+      "type": "boolean",
+      "description": "Whether this is a multi-team project requiring cross-team coordination"
+    },
+    "maturityLevel": {
+      "type": "string",
+      "enum": ["initial", "managed", "defined", "quantitatively-managed", "optimizing"],
+      "description": "Organization's maturity level for this type of project"
+    },
+    "businessOwner": {
+      "type": "string",
+      "description": "Name of the business owner"
+    },
+    "technicalOwner": {
+      "type": "string",
+      "description": "Name of the technical owner/lead"
+    },
+    "riskAppetite": {
+      "type": "string",
+      "enum": ["low", "medium", "high"],
+      "description": "Organization's risk appetite for this project"
+    },
+    "regulatoryRequirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Specific regulatory requirements"
+    },
+    "dataClassification": {
+      "type": "string",
+      "enum": ["public", "internal", "confidential", "restricted"],
+      "description": "Classification of data processed by the project"
+    },
+    "criticalBusinessProcesses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Business processes that would be affected by project failure"
+    },
+    "integrationPoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "system": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["api", "file", "message-queue", "database", "other"]
+          },
+          "criticality": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "critical"]
+          }
+        }
+      },
+      "description": "External system integration points"
+    }
+  },
+  "required": ["projectName", "projectType", "size", "impact"],
+  "additionalProperties": true
+}

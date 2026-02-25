@@ -1,0 +1,118 @@
+# ============================================
+# Universal Enterprise AI Architect - IGF v9.3
+# Docker Compose for Local Development
+# ============================================
+
+version: '3.9'
+
+services:
+  # ========================================
+  # CORE SERVICES
+  # ========================================
+  
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: ueaia-postgres
+    environment:
+      POSTGRES_DB: governance_os
+      POSTGRES_USER: governance_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U governance_admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ueaia-network
+
+  # Redis for caching and pub/sub
+  redis:
+    image: redis:7-alpine
+    container_name: ueaia-redis
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    networks:
+      - ueaia-network
+
+  # ========================================
+  # GOVERNANCE API (FastAPI)
+  # ========================================
+  
+  governance-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ueaia-governance-api
+    environment:
+      DATABASE_URL: postgresql://governance_admin:${POSTGRES_PASSWORD:-changeme}@postgres:5432/governance_os
+      REDIS_URL: redis://redis:6379
+      LOG_LEVEL: info
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ueaia-network
+    volumes:
+      - ./governance-kernel:/app/governance-kernel
+
+  # ========================================
+  # OBSERVABILITY STACK
+  # ========================================
+  
+  # Prometheus for metrics
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: ueaia-prometheus
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - ueaia-network
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: ueaia-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
+    volumes:
+      - ./infrastructure/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - ueaia-network
+
+  # ========================================
+  # NETWORK CONFIGURATION
+  # ========================================
+networks:
+  ueaia-network:
+    driver: bridge
+
+# ========================================
+# VOLUMES
+# ========================================
+volumes:
+  postgres_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:

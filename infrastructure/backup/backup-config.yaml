@@ -1,0 +1,205 @@
+# ============================================
+# Backup & Disaster Recovery Configuration
+# Enterprise Governance OS v9.0
+# ============================================
+
+# Backup Manager Configuration
+backup_manager:
+  version: "9.0.0"
+  environment: production
+  
+  # Retention policies
+  retention:
+    daily: 7    # Keep 7 daily backups
+    weekly: 4   # Keep 4 weekly backups
+    monthly: 12 # Keep 12 monthly backups
+    yearly: 3   # Keep 3 yearly backups
+  
+  # Encryption
+  encryption:
+    enabled: true
+    algorithm: AES-256-GCM
+    key_rotation_days: 90
+
+# PostgreSQL Backup
+postgresql:
+  enabled: true
+  schedule:
+    full_backup: "0 2 * * *"      # Daily at 2 AM
+    incremental: "0 */6 * * *"     # Every 6 hours
+    wal_archiving: continuous
+  
+  storage:
+    primary:
+      type: s3
+      bucket: governance-os-backups
+      region: ap-southeast-1
+      path: /postgresql
+  
+  compression:
+    enabled: true
+    algorithm: zstd
+    level: 3
+  
+  # Point-in-time recovery
+  pitr:
+    enabled: true
+    retention_days: 30
+
+# Redis Backup
+redis:
+  enabled: true
+  schedule:
+    rdb_snapshot: "0 3 * * *"     # Daily at 3 AM
+    aof_persistence: continuous
+  
+  storage:
+    primary:
+      type: s3
+      bucket: governance-os-backups
+      region: ap-southeast-1
+      path: /redis
+
+# Kafka Backup
+kafka:
+  enabled: true
+  schedule:
+    topic_backup: "0 4 * * *"     # Daily at 4 AM
+  
+  storage:
+    primary:
+      type: s3
+      bucket: governance-os-backups
+      region: ap-southeast-1
+      path: /kafka
+  
+  # MirrorMaker for cross-region replication
+  replication:
+    enabled: true
+    target_region: ap-northeast-1
+
+# Vault Backup
+vault:
+  enabled: true
+  schedule:
+    snapshot: "0 1 * * *"         # Daily at 1 AM
+  
+  storage:
+    primary:
+      type: s3
+      bucket: governance-os-backups
+      region: ap-southeast-1
+      path: /vault
+  
+  # Auto-unseal backup
+  auto_unseal:
+    enabled: true
+    cloud_kms: aws
+
+# File System Backup
+filesystem:
+  enabled: true
+  paths:
+    - /var/log/governance-api
+    - /var/log/fluent
+    - /var/tempo/traces
+    - /loki/chunks
+  
+  schedule:
+    incremental: "0 */4 * * *"     # Every 4 hours
+    full: "0 5 * * 0"              # Weekly on Sunday at 5 AM
+  
+  storage:
+    primary:
+      type: s3
+      bucket: governance-os-backups
+      region: ap-southeast-1
+      path: /filesystem
+
+# Disaster Recovery Configuration
+disaster_recovery:
+  # Recovery Point Objective (RPO)
+  rpo_minutes: 15
+  
+  # Recovery Time Objective (RTO)
+  rto_minutes: 60
+  
+  # Multi-region setup
+  regions:
+    primary:
+      name: ap-southeast-1
+      services:
+        - governance-api
+        - postgresql-primary
+        - redis-primary
+        - kafka-primary
+    
+    secondary:
+      name: ap-northeast-1
+      services:
+        - governance-api-replica
+        - postgresql-replica
+        - redis-replica
+        - kafka-mirror
+    
+    dr:
+      name: ap-south-1
+      services:
+        - postgresql-dr
+        - vault-dr
+  
+  # Failover configuration
+  failover:
+    automatic: false  # Manual failover for safety
+    health_check_interval: 30s
+    failure_threshold: 3
+  
+  # Data replication
+  replication:
+    postgresql:
+      mode: streaming
+      synchronous: false
+      lag_threshold_seconds: 30
+    
+    redis:
+      mode: sentinel
+      min_replicas: 2
+    
+    kafka:
+      mode: mirror-maker
+      replication_factor: 3
+
+# Monitoring & Alerting
+monitoring:
+  enabled: true
+  
+  alerts:
+    backup_failure:
+      severity: critical
+      channels: [email, slack, pagerduty]
+    
+    backup_size_anomaly:
+      severity: warning
+      threshold_percent: 50  # Alert if backup size changes >50%
+    
+    dr_replication_lag:
+      severity: warning
+      threshold_seconds: 60
+  
+  metrics:
+    - backup_duration_seconds
+    - backup_size_bytes
+    - restore_duration_seconds
+    - replication_lag_seconds
+
+# Testing
+testing:
+  restore_tests:
+    schedule: "0 6 * * 0"  # Weekly on Sunday at 6 AM
+    environments:
+      - staging
+      - dr
+  
+  dr_drill:
+    frequency: quarterly
+    next_drill: "2026-03-15"

@@ -1,0 +1,529 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Governance State Machine v9.0",
+  "description": "State machine definitions for governance entity lifecycle management",
+  "version": "9.0.0",
+  "state_machines": {
+    "control_lifecycle": {
+      "initial_state": "Draft",
+      "states": {
+        "Draft": {
+          "description": "Control is being defined and documented",
+          "allowed_transitions": [
+            {
+              "to_state": "Approved",
+              "trigger": "submit_for_approval",
+              "conditions": [
+                "control_description_complete",
+                "owner_assigned",
+                "evidence_location_specified"
+              ],
+              "required_approvers": ["Control_Owner", "Security_Champion"],
+              "auto_actions": []
+            },
+            {
+              "to_state": "Archived",
+              "trigger": "cancel",
+              "conditions": [],
+              "required_approvers": [],
+              "auto_actions": ["log_cancellation_reason"]
+            }
+          ],
+          "entry_actions": [],
+          "exit_actions": ["validate_control_completeness"],
+          "notifications": []
+        },
+        "Approved": {
+          "description": "Control has been reviewed and approved",
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "activate",
+              "conditions": [
+                "implementation_complete",
+                "testing_passed"
+              ],
+              "required_approvers": ["Control_Owner"],
+              "auto_actions": ["set_activation_date", "schedule_first_test"]
+            },
+            {
+              "to_state": "Draft",
+              "trigger": "return_to_draft",
+              "conditions": [],
+              "required_approvers": ["Enterprise_Architect"],
+              "auto_actions": ["log_revision_reason"]
+            }
+          ],
+          "entry_actions": ["notify_approval", "update_compliance_register"],
+          "exit_actions": [],
+          "notifications": ["Control_Owner", "Security_Team"]
+        },
+        "Active": {
+          "description": "Control is operational and being monitored",
+          "allowed_transitions": [
+            {
+              "to_state": "Violated",
+              "trigger": "violation_detected",
+              "conditions": [
+                "violation_confirmed",
+                "severity_assessed"
+              ],
+              "required_approvers": [],
+              "auto_actions": [
+                "create_violation_record",
+                "notify_stakeholders",
+                "start_remediation_timer"
+              ]
+            },
+            {
+              "to_state": "Archived",
+              "trigger": "deactivate",
+              "conditions": [
+                "replacement_control_active",
+                "no_open_violations"
+              ],
+              "required_approvers": ["Control_Owner", "Enterprise_Architect"],
+              "auto_actions": ["set_deactivation_date", "archive_evidence"]
+            }
+          ],
+          "entry_actions": ["enable_monitoring", "schedule_tests"],
+          "exit_actions": [],
+          "notifications": []
+        },
+        "Violated": {
+          "description": "Control has been breached or failed testing",
+          "allowed_transitions": [
+            {
+              "to_state": "Remediated",
+              "trigger": "remediation_complete",
+              "conditions": [
+                "root_cause_addressed",
+                "corrective_actions_implemented",
+                "retesting_passed"
+              ],
+              "required_approvers": ["Control_Owner", "Security_Champion"],
+              "auto_actions": [
+                "close_violation_record",
+                "update_risk_assessment"
+              ]
+            },
+            {
+              "to_state": "Active",
+              "trigger": "false_positive",
+              "conditions": [
+                "violation_investigated",
+                "false_positive_confirmed"
+              ],
+              "required_approvers": ["Security_Champion"],
+              "auto_actions": ["log_false_positive"]
+            }
+          ],
+          "entry_actions": [
+            "escalate_to_security_team",
+            "assess_business_impact",
+            "trigger_incident_response_if_critical"
+          ],
+          "exit_actions": [],
+          "notifications": ["Control_Owner", "Security_Team", "Risk_Owner", "Compliance_Team"]
+        },
+        "Remediated": {
+          "description": "Control violation has been addressed",
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "return_to_active",
+              "conditions": [
+                "control_functioning_normally",
+                "monitoring_period_complete"
+              ],
+              "required_approvers": ["Control_Owner"],
+              "auto_actions": ["reset_violation_counter"]
+            }
+          ],
+          "entry_actions": ["document_lessons_learned", "update_control_effectiveness"],
+          "exit_actions": [],
+          "notifications": ["Control_Owner", "Security_Team"]
+        },
+        "Archived": {
+          "description": "Control is no longer active",
+          "allowed_transitions": [
+            {
+              "to_state": "Draft",
+              "trigger": "reactivate",
+              "conditions": [
+                "business_need_reconfirmed",
+                "resources_available"
+              ],
+              "required_approvers": ["Enterprise_Architect"],
+              "auto_actions": ["create_new_version"]
+            }
+          ],
+          "entry_actions": ["disable_monitoring", "archive_all_records"],
+          "exit_actions": [],
+          "notifications": ["Control_Owner", "Compliance_Team"]
+        }
+      },
+      "global_rules": {
+        "audit_all_transitions": true,
+        "require_justification_for_manual_changes": true,
+        "auto_archive_after_days": 365,
+        "reminder_before_archive_days": 30
+      }
+    },
+    "risk_lifecycle": {
+      "initial_state": "Draft",
+      "states": {
+        "Draft": {
+          "allowed_transitions": [
+            {
+              "to_state": "Approved",
+              "trigger": "submit_for_approval",
+              "conditions": ["risk_assessment_complete", "owner_assigned"],
+              "required_approvers": ["Risk_Owner", "Risk_Manager"]
+            }
+          ]
+        },
+        "Approved": {
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "activate",
+              "conditions": ["mitigation_plan_approved"],
+              "required_approvers": ["Risk_Owner"]
+            }
+          ]
+        },
+        "Active": {
+          "allowed_transitions": [
+            {
+              "to_state": "Mitigated",
+              "trigger": "mitigate",
+              "conditions": ["mitigation_actions_complete", "residual_risk_acceptable"],
+              "required_approvers": ["Risk_Owner", "Risk_Manager"]
+            },
+            {
+              "to_state": "Accepted",
+              "trigger": "accept",
+              "conditions": ["risk_acceptance_approved_by_executive"],
+              "required_approvers": ["CRO", "Business_Unit_Head"]
+            },
+            {
+              "to_state": "Transferred",
+              "trigger": "transfer",
+              "conditions": ["transfer_mechanism_in_place", "third_party_accepted"],
+              "required_approvers": ["Risk_Manager", "Legal_Team"]
+            }
+          ]
+        },
+        "Mitigated": {
+          "allowed_transitions": [
+            {
+              "to_state": "Closed",
+              "trigger": "close",
+              "conditions": ["monitoring_period_complete", "no_reoccurrence"],
+              "required_approvers": ["Risk_Owner"]
+            },
+            {
+              "to_state": "Active",
+              "trigger": "reopen",
+              "conditions": ["risk_reoccurred", "mitigation_failed"],
+              "required_approvers": ["Risk_Manager"]
+            }
+          ]
+        },
+        "Accepted": {
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "reassess",
+              "conditions": ["risk_profile_changed"],
+              "required_approvers": ["Risk_Owner"]
+            },
+            {
+              "to_state": "Closed",
+              "trigger": "close",
+              "conditions": ["risk_no_longer_relevant"],
+              "required_approvers": ["CRO"]
+            }
+          ]
+        },
+        "Transferred": {
+          "allowed_transitions": [
+            {
+              "to_state": "Closed",
+              "trigger": "close",
+              "conditions": ["transfer_agreement_expired", "risk_eliminated"],
+              "required_approvers": ["Risk_Manager"]
+            }
+          ]
+        },
+        "Closed": {
+          "allowed_transitions": [
+            {
+              "to_state": "Archived",
+              "trigger": "archive",
+              "conditions": ["retention_period_complete"],
+              "required_approvers": []
+            }
+          ]
+        },
+        "Archived": {
+          "allowed_transitions": []
+        }
+      }
+    },
+    "model_lifecycle": {
+      "initial_state": "Draft",
+      "states": {
+        "Draft": {
+          "allowed_transitions": [
+            {
+              "to_state": "In Review",
+              "trigger": "submit_for_review",
+              "conditions": [
+                "model_documentation_complete",
+                "training_data_documented",
+                "bias_testing_complete"
+              ],
+              "required_approvers": ["Model_Owner"]
+            }
+          ]
+        },
+        "In Review": {
+          "allowed_transitions": [
+            {
+              "to_state": "Approved",
+              "trigger": "approve",
+              "conditions": [
+                "technical_review_passed",
+                "ethical_review_passed",
+                "security_review_passed"
+              ],
+              "required_approvers": ["AI_Governance_Board", "Model_Owner"]
+            },
+            {
+              "to_state": "Rejected",
+              "trigger": "reject",
+              "conditions": ["critical_issues_identified"],
+              "required_approvers": ["AI_Governance_Board"]
+            }
+          ]
+        },
+        "Approved": {
+          "allowed_transitions": [
+            {
+              "to_state": "Deployed",
+              "trigger": "deploy",
+              "conditions": [
+                "deployment_checklist_complete",
+                "monitoring_configured"
+              ],
+              "required_approvers": ["MLOps_Team", "Model_Owner"]
+            }
+          ]
+        },
+        "Deployed": {
+          "allowed_transitions": [
+            {
+              "to_state": "Under Review",
+              "trigger": "performance_degradation",
+              "conditions": [
+                "accuracy_below_threshold",
+                "drift_detected",
+                "bias_detected_in_production"
+              ],
+              "required_approvers": ["Model_Owner"],
+              "auto_actions": ["alert_stakeholders", "enable_shadow_mode"]
+            },
+            {
+              "to_state": "Retired",
+              "trigger": "retire",
+              "conditions": [
+                "replacement_model_deployed",
+                "data_retention_plan_confirmed"
+              ],
+              "required_approvers": ["Model_Owner", "AI_Governance_Board"]
+            }
+          ]
+        },
+        "Under Review": {
+          "allowed_transitions": [
+            {
+              "to_state": "Deployed",
+              "trigger": "redeploy",
+              "conditions": [
+                "issues_resolved",
+                "retesting_passed",
+                "approval_reconfirmed"
+              ],
+              "required_approvers": ["AI_Governance_Board"]
+            },
+            {
+              "to_state": "Retired",
+              "trigger": "force_retire",
+              "conditions": ["issues_unresolvable", "risk_too_high"],
+              "required_approvers": ["AI_Governance_Board", "CRO"]
+            }
+          ]
+        },
+        "Rejected": {
+          "allowed_transitions": [
+            {
+              "to_state": "Draft",
+              "trigger": "revise",
+              "conditions": ["issues_addressed"],
+              "required_approvers": ["Model_Owner"]
+            },
+            {
+              "to_state": "Archived",
+              "trigger": "archive",
+              "conditions": [],
+              "required_approvers": []
+            }
+          ]
+        },
+        "Retired": {
+          "allowed_transitions": [
+            {
+              "to_state": "Archived",
+              "trigger": "archive",
+              "conditions": ["retention_period_complete", "data_archived"],
+              "required_approvers": []
+            }
+          ]
+        },
+        "Archived": {
+          "allowed_transitions": []
+        }
+      }
+    },
+    "kpi_lifecycle": {
+      "initial_state": "Draft",
+      "states": {
+        "Draft": {
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "activate",
+              "conditions": [
+                "metric_definition_validated",
+                "data_source_configured",
+                "thresholds_set"
+              ],
+              "required_approvers": ["KPI_Owner"]
+            }
+          ]
+        },
+        "Active": {
+          "allowed_transitions": [
+            {
+              "to_state": "Under Review",
+              "trigger": "threshold_breach",
+              "conditions": ["warning_or_critical_threshold_exceeded"],
+              "required_approvers": [],
+              "auto_actions": [
+                "trigger_alert",
+                "start_escalation_timer",
+                "notify_stakeholders"
+              ]
+            },
+            {
+              "to_state": "Archived",
+              "trigger": "deactivate",
+              "conditions": ["kpi_no_longer_relevant", "replacement_kpi_active"],
+              "required_approvers": ["KPI_Owner", "Enterprise_Architect"]
+            }
+          ]
+        },
+        "Under Review": {
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "resolve",
+              "conditions": ["root_cause_addressed", "kpi_returned_to_normal"],
+              "required_approvers": ["KPI_Owner"]
+            },
+            {
+              "to_state": "Not Met",
+              "trigger": "target_missed",
+              "conditions": ["target_not_achieved_by_deadline"],
+              "required_approvers": ["KPI_Owner", "Management"]
+            }
+          ]
+        },
+        "Not Met": {
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "improvement_plan_implemented",
+              "conditions": ["corrective_actions_in_place", "improvement_targets_set"],
+              "required_approvers": ["KPI_Owner"]
+            },
+            {
+              "to_state": "Archived",
+              "trigger": "retire",
+              "conditions": ["kpi_obsolete"],
+              "required_approvers": ["Management"]
+            }
+          ]
+        },
+        "Met": {
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "new_period_started",
+              "conditions": [],
+              "required_approvers": [],
+              "auto_actions": ["reset_period_tracking"]
+            }
+          ],
+          "entry_actions": ["celebrate_achievement", "document_best_practices"]
+        },
+        "Exceeded": {
+          "allowed_transitions": [
+            {
+              "to_state": "Active",
+              "trigger": "new_period_started",
+              "conditions": [],
+              "required_approvers": [],
+              "auto_actions": ["reset_period_tracking", "consider_target_adjustment"]
+            }
+          ],
+          "entry_actions": ["recognize_excellence", "share_success_story"]
+        },
+        "Archived": {
+          "allowed_transitions": []
+        }
+      }
+    }
+  },
+  "transition_validation": {
+    "rules": {
+      "require_comment": true,
+      "max_transition_time_hours": 168,
+      "escalate_if_stuck_hours": 48,
+      "audit_trail_retention_years": 7
+    },
+    "auto_transitions": {
+      "enabled": true,
+      "conditions": [
+        "all_conditions_met",
+        "no_manual_approval_required",
+        "within_business_hours"
+      ]
+    },
+    "enforcement": {
+      "block_invalid_transitions": true,
+      "notify_on_violation_attempt": true,
+      "log_all_transition_attempts": true
+    }
+  },
+  "notifications": {
+    "channels": ["Email", "Slack", "Teams", "InApp"],
+    "templates": {
+      "state_change": "Entity {entity_id} transitioned from {from_state} to {to_state}",
+      "approval_required": "Approval required for {entity_type} {entity_id} to transition to {to_state}",
+      "escalation": "ESCALATION: {entity_type} {entity_id} has been in {state} for {duration}"
+    }
+  }
+}

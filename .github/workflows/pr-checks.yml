@@ -1,0 +1,247 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - '**.py'
+      - '**.json'
+      - '**.sql'
+      - '**.yml'
+      - '**.yaml'
+      - '**.rego'
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+
+env:
+  PYTHON_VERSION: '3.11'
+  POETRY_VERSION: '1.7.1'
+
+jobs:
+  # ============================================
+  # JOB 1: Code Quality & Linting
+  # ============================================
+  lint:
+    name: Code Quality
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install black ruff bandit safety
+
+      - name: Check code formatting (Black)
+        run: |
+          black --check --diff governance-kernel/ tests/
+
+      - name: Run Ruff linter
+        run: |
+          ruff check governance-kernel/ tests/
+
+      - name: Security scan (Bandit)
+        run: |
+          bandit -r governance-kernel/ -f json -o bandit-report.json || true
+          bandit -r governance-kernel/ -ll
+
+      - name: Dependency vulnerability check (Safety)
+        run: |
+          safety check --json --output safety-report.json || true
+          safety check
+
+      - name: Upload security reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-reports
+          path: |
+            bandit-report.json
+            safety-report.json
+
+  # ============================================
+  # JOB 2: Schema Validation
+  # ============================================
+  validate-schemas:
+    name: Schema Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install jsonschema check-jsonschema
+
+      - name: Validate JSON schemas
+        run: |
+          check-jsonschema --schemafile machine/schemas/governance-entity-schema.json machine/schemas/*.json
+          check-jsonschema --schemafile machine/schemas/project-brief-schema.json machine/schemas/*.json
+
+      - name: Validate OPA policies compile
+        run: |
+          docker run --rm -v $(pwd)/infrastructure/opa/policies:/policies openpolicyagent/opa:0.58.0 build /policies
+
+  # ============================================
+  # JOB 3: Unit Tests
+  # ============================================
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: governance_test
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install -r tests/integration/requirements.txt
+          pip install pytest pytest-cov pytest-asyncio
+
+      - name: Run unit tests
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/governance_test
+          REDIS_URL: redis://localhost:6379/0
+        run: |
+          pytest tests/governance_os_test_strategy.py -v --cov=governance-kernel --cov-report=xml --cov-report=html
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            coverage.xml
+            htmlcov/
+
+      - name: Check coverage threshold
+        run: |
+          python -c "import xml.etree.ElementTree as ET; tree = ET.parse('coverage.xml'); root = tree.getroot(); rate = float(root.attrib['line-rate']); assert rate >= 0.80, f'Coverage {rate*100:.1f}% below 80% threshold'"
+
+  # ============================================
+  # JOB 4: Docker Build Test
+  # ============================================
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: true
+          tags: governance-os:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Test image
+        run: |
+          docker run --rm governance-os:test python -c "import fastapi; print('FastAPI OK')"
+
+      - name: Scan image for vulnerabilities
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: governance-os:test
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy scan results
+        uses: github/codeql-action/upload-sarif@v2
+        if: always()
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+  # ============================================
+  # JOB 5: Integration Test (Quick)
+  # ============================================
+  quick-integration:
+    name: Quick Integration Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Start infrastructure
+        run: |
+          docker-compose -f infrastructure/docker-compose.yml up -d postgres redis
+          sleep 10
+
+      - name: Install dependencies
+        run: |
+          pip install -r tests/integration/requirements.txt
+
+      - name: Run quick tests
+        run: |
+          pytest tests/integration/ -m "not chaos" --timeout=300 -v
+
+      - name: Cleanup
+        if: always()
+        run: |
+          docker-compose -f infrastructure/docker-compose.yml down
+
+  # ============================================
+  # PR Status Check
+  # ============================================
+  pr-status:
+    name: PR Status
+    needs: [lint, validate-schemas, unit-tests, docker-build, quick-integration]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - name: Check all jobs passed
+        run: |
+          if [[ "${{ needs.lint.result }}" != "success" ]] || \
+             [[ "${{ needs.validate-schemas.result }}" != "success" ]] || \
+             [[ "${{ needs.unit-tests.result }}" != "success" ]] || \
+             [[ "${{ needs.docker-build.result }}" != "success" ]] || \
+             [[ "${{ needs.quick-integration.result }}" != "success" ]]; then
+            echo "❌ One or more checks failed"
+            exit 1
+          fi
+          echo "✅ All PR checks passed"

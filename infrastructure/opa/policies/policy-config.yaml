@@ -1,0 +1,32 @@
+# OPA Policy Configuration
+# Policy-as-Code for Enterprise Governance
+
+services:
+  - name: governance
+    url: http://governance-api:8000
+
+bundles:
+  governance-policies:
+    service: governance
+    resource: /api/v1/policies/bundle.tar.gz
+    polling:
+      min_delay_seconds: 10
+      max_delay_seconds: 60
+
+decision_logs:
+  console: true
+  service: governance
+  reporting:
+    group_by:
+      - result
+    min_delay_seconds: 300
+    max_delay_seconds: 900
+
+status:
+  service: governance
+  embedding_group: opa_status
+
+tls:
+  ca_cert: /etc/opa/certs/ca.pem
+  cert: /etc/opa/certs/cert.pem
+  private_key: /etc/opa/certs/key.pem

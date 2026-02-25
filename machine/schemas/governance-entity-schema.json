@@ -1,0 +1,662 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Governance Entity Schema v9.0",
+  "description": "Central schema for all governance entities in the Self-Enforcing Governance OS",
+  "version": "9.0.0",
+  "definitions": {
+    "ControlEntity": {
+      "type": "object",
+      "properties": {
+        "control_id": {
+          "type": "string",
+          "pattern": "^CTRL-[A-Z]{3,4}-[0-9]{4}$",
+          "description": "Unique control identifier (e.g., CTRL-SEC-0001)"
+        },
+        "control_name": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "control_type": {
+          "type": "string",
+          "enum": [
+            "Preventive",
+            "Detective",
+            "Corrective",
+            "Compensating",
+            "Deterrent"
+          ]
+        },
+        "control_category": {
+          "type": "string",
+          "enum": [
+            "Security",
+            "Compliance",
+            "Operational",
+            "Financial",
+            "Technical",
+            "Governance"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10
+        },
+        "owner": {
+          "type": "object",
+          "properties": {
+            "user_id": { "type": "string" },
+            "name": { "type": "string" },
+            "email": { "type": "string", "format": "email" },
+            "role": { "type": "string" }
+          },
+          "required": ["user_id", "name", "email"]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Draft",
+            "Approved",
+            "Active",
+            "Violated",
+            "Remediated",
+            "Archived"
+          ]
+        },
+        "effectiveness_rating": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "evidence_location": {
+          "type": "string",
+          "description": "URL or path to control evidence"
+        },
+        "automation_level": {
+          "type": "string",
+          "enum": ["Manual", "Semi-Automated", "Fully-Automated"]
+        },
+        "test_frequency": {
+          "type": "string",
+          "enum": ["Continuous", "Hourly", "Daily", "Weekly", "Monthly", "Quarterly", "Annually"]
+        },
+        "last_tested": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "next_test_due": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "related_risks": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^RISK-[A-Z]{3,4}-[0-9]{4}$" }
+        },
+        "related_policies": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "compliance_mappings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "framework": { "type": "string" },
+              "control_reference": { "type": "string" },
+              "requirement": { "type": "string" }
+            }
+          }
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      },
+      "required": [
+        "control_id",
+        "control_name",
+        "control_type",
+        "control_category",
+        "description",
+        "owner",
+        "status"
+      ]
+    },
+    "RiskEntity": {
+      "type": "object",
+      "properties": {
+        "risk_id": {
+          "type": "string",
+          "pattern": "^RISK-[A-Z]{3,4}-[0-9]{4}$",
+          "description": "Unique risk identifier (e.g., RISK-SEC-0001)"
+        },
+        "risk_name": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "risk_category": {
+          "type": "string",
+          "enum": [
+            "Strategic",
+            "Operational",
+            "Security",
+            "Compliance",
+            "Financial",
+            "Technical",
+            "Reputational",
+            "AI/ML"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10
+        },
+        "risk_owner": {
+          "type": "object",
+          "properties": {
+            "user_id": { "type": "string" },
+            "name": { "type": "string" },
+            "email": { "type": "string", "format": "email" },
+            "role": { "type": "string" }
+          },
+          "required": ["user_id", "name", "email"]
+        },
+        "probability": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "1=Rare, 2=Unlikely, 3=Possible, 4=Likely, 5=Almost Certain"
+        },
+        "impact": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "1=Negligible, 2=Minor, 3=Moderate, 4=Major, 5=Catastrophic"
+        },
+        "risk_score": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Calculated as probability × impact"
+        },
+        "risk_level": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"],
+          "description": "Derived from risk score"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Draft",
+            "Approved",
+            "Active",
+            "Mitigated",
+            "Accepted",
+            "Transferred",
+            "Closed",
+            "Archived"
+          ]
+        },
+        "mitigation_plan": {
+          "type": "object",
+          "properties": {
+            "strategy": {
+              "type": "string",
+              "enum": ["Avoid", "Mitigate", "Transfer", "Accept"]
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "action_id": { "type": "string" },
+                  "description": { "type": "string" },
+                  "owner": { "type": "string" },
+                  "due_date": { "type": "string", "format": "date" },
+                  "status": {
+                    "type": "string",
+                    "enum": ["Planned", "In Progress", "Completed", "Overdue"]
+                  }
+                }
+              }
+            },
+            "residual_risk_score": { "type": "number", "minimum": 1, "maximum": 25 },
+            "residual_risk_level": {
+              "type": "string",
+              "enum": ["Low", "Medium", "High", "Critical"]
+            }
+          }
+        },
+        "related_controls": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^CTRL-[A-Z]{3,4}-[0-9]{4}$" }
+        },
+        "related_assets": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "review_frequency": {
+          "type": "string",
+          "enum": ["Monthly", "Quarterly", "Semi-Annually", "Annually"]
+        },
+        "last_reviewed": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "next_review_due": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      },
+      "required": [
+        "risk_id",
+        "risk_name",
+        "risk_category",
+        "description",
+        "risk_owner",
+        "probability",
+        "impact",
+        "status"
+      ]
+    },
+    "ModelEntity": {
+      "type": "object",
+      "properties": {
+        "model_id": {
+          "type": "string",
+          "pattern": "^MODEL-[A-Z]{3,4}-[0-9]{4}$",
+          "description": "Unique AI model identifier (e.g., MODEL-AI-0001)"
+        },
+        "model_name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "model_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "model_type": {
+          "type": "string",
+          "enum": [
+            "Classification",
+            "Regression",
+            "Clustering",
+            "NLP",
+            "Computer Vision",
+            "Generative AI",
+            "Reinforcement Learning",
+            "Time Series",
+            "Recommendation",
+            "Anomaly Detection"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10
+        },
+        "owner": {
+          "type": "object",
+          "properties": {
+            "user_id": { "type": "string" },
+            "name": { "type": "string" },
+            "email": { "type": "string", "format": "email" },
+            "role": { "type": "string" },
+            "team": { "type": "string" }
+          },
+          "required": ["user_id", "name", "email"]
+        },
+        "risk_tier": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"],
+          "description": "Based on potential impact and regulatory requirements"
+        },
+        "approval_status": {
+          "type": "string",
+          "enum": [
+            "Draft",
+            "In Review",
+            "Approved",
+            "Rejected",
+            "Deployed",
+            "Retired",
+            "Under Review"
+          ]
+        },
+        "approval_workflow": {
+          "type": "object",
+          "properties": {
+            "required_approvers": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": { "type": "string" },
+                  "user_id": { "type": "string" },
+                  "approved": { "type": "boolean" },
+                  "approved_at": { "type": "string", "format": "date-time" },
+                  "comments": { "type": "string" }
+                }
+              }
+            },
+            "current_stage": { "type": "string" },
+            "started_at": { "type": "string", "format": "date-time" },
+            "completed_at": { "type": "string", "format": "date-time" }
+          }
+        },
+        "bias_testing": {
+          "type": "object",
+          "properties": {
+            "tested": { "type": "boolean" },
+            "test_date": { "type": "string", "format": "date-time" },
+            "test_results": {
+              "type": "object",
+              "properties": {
+                "fairness_score": { "type": "number", "minimum": 0, "maximum": 100 },
+                "bias_detected": { "type": "boolean" },
+                "mitigation_applied": { "type": "boolean" },
+                "report_url": { "type": "string" }
+              }
+            }
+          }
+        },
+        "performance_metrics": {
+          "type": "object",
+          "properties": {
+            "accuracy": { "type": "number" },
+            "precision": { "type": "number" },
+            "recall": { "type": "number" },
+            "f1_score": { "type": "number" },
+            "latency_ms": { "type": "number" },
+            "throughput_qps": { "type": "number" }
+          }
+        },
+        "monitoring_config": {
+          "type": "object",
+          "properties": {
+            "drift_detection_enabled": { "type": "boolean" },
+            "drift_threshold": { "type": "number" },
+            "performance_degradation_threshold": { "type": "number" },
+            "alert_channels": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["Email", "Slack", "PagerDuty", "Teams"] }
+            }
+          }
+        },
+        "related_controls": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^CTRL-[A-Z]{3,4}-[0-9]{4}$" }
+        },
+        "related_risks": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^RISK-[A-Z]{3,4}-[0-9]{4}$" }
+        },
+        "deployment_info": {
+          "type": "object",
+          "properties": {
+            "environment": {
+              "type": "string",
+              "enum": ["Development", "Staging", "Production"]
+            },
+            "endpoint_url": { "type": "string", "format": "uri" },
+            "deployment_date": { "type": "string", "format": "date-time" }
+          }
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string" }
+      },
+      "required": [
+        "model_id",
+        "model_name",
+        "model_version",
+        "model_type",
+        "description",
+        "owner",
+        "risk_tier",
+        "approval_status"
+      ]
+    },
+    "KPIEntity": {
+      "type": "object",
+      "properties": {
+        "kpi_id": {
+          "type": "string",
+          "pattern": "^KPI-[A-Z]{3,4}-[0-9]{4}$",
+          "description": "Unique KPI identifier (e.g., KPI-GOV-0001)"
+        },
+        "kpi_name": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 200
+        },
+        "kpi_category": {
+          "type": "string",
+          "enum": [
+            "Governance",
+            "Security",
+            "Compliance",
+            "Performance",
+            "Availability",
+            "Cost",
+            "Quality",
+            "Risk"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10
+        },
+        "metric_definition": {
+          "type": "object",
+          "properties": {
+            "numerator": { "type": "string" },
+            "denominator": { "type": "string" },
+            "unit": { "type": "string" },
+            "calculation_method": {
+              "type": "string",
+              "enum": ["Count", "Percentage", "Ratio", "Average", "Sum", "Rate"]
+            }
+          },
+          "required": ["calculation_method"]
+        },
+        "current_value": {
+          "type": "number"
+        },
+        "target_value": {
+          "type": "number"
+        },
+        "threshold_config": {
+          "type": "object",
+          "properties": {
+            "warning_threshold": { "type": "number" },
+            "critical_threshold": { "type": "number" },
+            "target_threshold": { "type": "number" },
+            "comparison_operator": {
+              "type": "string",
+              "enum": ["greater_than", "less_than", "equals", "between"]
+            }
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Draft",
+            "Active",
+            "Under Review",
+            "Not Met",
+            "Met",
+            "Exceeded",
+            "Archived"
+          ]
+        },
+        "data_source": {
+          "type": "object",
+          "properties": {
+            "source_type": {
+              "type": "string",
+              "enum": ["Database", "API", "File", "Stream", "Manual"]
+            },
+            "source_location": { "type": "string" },
+            "query_or_path": { "type": "string" },
+            "refresh_frequency": {
+              "type": "string",
+              "enum": ["Real-time", "Hourly", "Daily", "Weekly", "Monthly"]
+            }
+          }
+        },
+        "owner": {
+          "type": "object",
+          "properties": {
+            "user_id": { "type": "string" },
+            "name": { "type": "string" },
+            "email": { "type": "string", "format": "email" },
+            "role": { "type": "string" }
+          },
+          "required": ["user_id", "name", "email"]
+        },
+        "escalation_config": {
+          "type": "object",
+          "properties": {
+            "escalation_enabled": { "type": "boolean" },
+            "escalation_threshold": { "type": "string", "enum": ["Warning", "Critical"] },
+            "escalation_delay_minutes": { "type": "number" },
+            "escalation_contacts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": { "type": "string" },
+                  "email": { "type": "string", "format": "email" }
+                }
+              }
+            }
+          }
+        },
+        "historical_data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "timestamp": { "type": "string", "format": "date-time" },
+              "value": { "type": "number" },
+              "target": { "type": "number" },
+              "status": { "type": "string" }
+            }
+          }
+        },
+        "related_controls": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^CTRL-[A-Z]{3,4}-[0-9]{4}$" }
+        },
+        "related_risks": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^RISK-[A-Z]{3,4}-[0-9]{4}$" }
+        },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "created_by": { "type": "string" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" }
+      },
+      "required": [
+        "kpi_id",
+        "kpi_name",
+        "kpi_category",
+        "description",
+        "metric_definition",
+        "target_value",
+        "threshold_config",
+        "status",
+        "owner",
+        "data_source"
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "governance_entities": {
+      "type": "object",
+      "properties": {
+        "controls": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ControlEntity" }
+        },
+        "risks": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/RiskEntity" }
+        },
+        "models": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/ModelEntity" }
+        },
+        "kpis": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/KPIEntity" }
+        }
+      }
+    },
+    "entity_relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "relationship_id": { "type": "string" },
+          "source_entity_type": {
+            "type": "string",
+            "enum": ["Control", "Risk", "Model", "KPI"]
+          },
+          "source_entity_id": { "type": "string" },
+          "target_entity_type": {
+            "type": "string",
+            "enum": ["Control", "Risk", "Model", "KPI"]
+          },
+          "target_entity_id": { "type": "string" },
+          "relationship_type": {
+            "type": "string",
+            "enum": [
+              "mitigates",
+              "implements",
+              "monitors",
+              "depends_on",
+              "influences",
+              "triggers",
+              "parent_of",
+              "child_of"
+            ]
+          },
+          "strength": {
+            "type": "string",
+            "enum": ["Strong", "Moderate", "Weak"]
+          },
+          "created_at": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "relationship_id",
+          "source_entity_type",
+          "source_entity_id",
+          "target_entity_type",
+          "target_entity_id",
+          "relationship_type"
+        ]
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "schema_version": { "type": "string" },
+        "last_updated": { "type": "string", "format": "date-time" },
+        "total_controls": { "type": "integer" },
+        "total_risks": { "type": "integer" },
+        "total_models": { "type": "integer" },
+        "total_kpis": { "type": "integer" },
+        "active_entities": { "type": "integer" },
+        "violated_entities": { "type": "integer" }
+      }
+    }
+  }
+}

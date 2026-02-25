@@ -1,0 +1,304 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      version:
+        description: 'Version to deploy (tag)'
+        required: false
+        type: string
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ============================================
+  # JOB 1: Build and Push Docker Image
+  # ============================================
+  build:
+    name: Build & Push Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=,suffix=,format=short
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  # ============================================
+  # JOB 2: Database Migration Check
+  # ============================================
+  migration-check:
+    name: Database Migration Check
+    runs-on: ubuntu-latest
+    needs: build
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: governance
+          POSTGRES_PASSWORD: governance
+          POSTGRES_DB: governance_os
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install migration tools
+        run: |
+          pip install alembic psycopg2-binary
+
+      - name: Check migrations
+        env:
+          DATABASE_URL: postgresql://governance:governance@localhost:5432/governance_os
+        run: |
+          # Apply migrations to test database
+          alembic upgrade head
+          
+          # Verify schema
+          psql $DATABASE_URL -c "\dt"
+          
+          echo "✅ Migrations applied successfully"
+
+  # ============================================
+  # JOB 3: Deploy to Staging
+  # ============================================
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: [build, migration-check]
+    if: github.ref == 'refs/heads/main' || github.event.inputs.environment == 'staging'
+    environment:
+      name: staging
+      url: https://staging.governance-os.example.com
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+
+      - name: Set up Kustomize
+        run: |
+          curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
+          sudo mv kustomize /usr/local/bin/
+
+      - name: Deploy to staging
+        env:
+          KUBECONFIG: ${{ secrets.KUBECONFIG_STAGING }}
+        run: |
+          cd infrastructure/k8s/overlays/staging
+          kustomize edit set image governance-api=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          kustomize build . | kubectl apply -f -
+          
+          # Wait for rollout
+          kubectl rollout status deployment/governance-api -n governance-staging --timeout=300s
+
+      - name: Run smoke tests
+        run: |
+          # Health check
+          curl -f https://staging.governance-os.example.com/health || exit 1
+          
+          # API smoke tests
+          curl -f https://staging.governance-os.example.com/api/v1/health || exit 1
+          
+          echo "✅ Staging deployment successful"
+
+  # ============================================
+  # JOB 4: Deploy to Production
+  # ============================================
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.environment == 'production'
+    environment:
+      name: production
+      url: https://governance-os.example.com
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+
+      - name: Set up Kustomize
+        run: |
+          curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash
+          sudo mv kustomize /usr/local/bin/
+
+      - name: Blue-Green Deployment
+        env:
+          KUBECONFIG: ${{ secrets.KUBECONFIG_PRODUCTION }}
+        run: |
+          cd infrastructure/k8s/overlays/production
+          
+          # Determine current color
+          CURRENT_COLOR=$(kubectl get service governance-api -n governance-production -o jsonpath='{.spec.selector.color}' || echo "blue")
+          
+          if [ "$CURRENT_COLOR" == "blue" ]; then
+            NEW_COLOR="green"
+          else
+            NEW_COLOR="blue"
+          fi
+          
+          echo "Current: $CURRENT_COLOR, Deploying to: $NEW_COLOR"
+          
+          # Deploy to new color
+          kustomize edit set image governance-api=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          kustomize edit add configmap deployment-color --from-literal=color=$NEW_COLOR
+          kustomize build . | kubectl apply -f -
+          
+          # Wait for rollout
+          kubectl rollout status deployment/governance-api-$NEW_COLOR -n governance-production --timeout=300s
+          
+          # Run smoke tests on new color
+          kubectl port-forward service/governance-api-$NEW_COLOR 8080:8000 -n governance-production &
+          sleep 5
+          
+          curl -f http://localhost:8080/health || (echo "❌ Smoke tests failed" && exit 1)
+          
+          # Switch traffic
+          kubectl patch service governance-api -n governance-production -p "{\"spec\":{\"selector\":{\"color\":\"$NEW_COLOR\"}}}"
+          
+          # Cleanup old color after 5 minutes
+          sleep 300
+          kubectl delete deployment governance-api-$CURRENT_COLOR -n governance-production --ignore-not-found=true
+          
+          echo "✅ Production deployment successful (Blue-Green: $NEW_COLOR)"
+
+      - name: Run production smoke tests
+        run: |
+          curl -f https://governance-os.example.com/health || exit 1
+          curl -f https://governance-os.example.com/api/v1/health || exit 1
+          
+          echo "✅ Production smoke tests passed"
+
+      - name: Notify deployment
+        uses: slackapi/slack-github-action@v1.24.0
+        if: env.SLACK_WEBHOOK_URL != ''
+        with:
+          payload: |
+            {
+              "text": "🚀 Governance OS v${{ github.ref_name }} deployed to production",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Governance OS Deployment*\n✅ Version ${{ github.ref_name }} successfully deployed to production"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  # ============================================
+  # JOB 5: Rollback (on failure)
+  # ============================================
+  rollback:
+    name: Rollback on Failure
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    if: failure()
+    
+    steps:
+      - name: Configure kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Rollback deployment
+        env:
+          KUBECONFIG: ${{ secrets.KUBECONFIG_PRODUCTION }}
+        run: |
+          # Rollback to previous version
+          kubectl rollout undo deployment/governance-api -n governance-production
+          
+          # Verify rollback
+          kubectl rollout status deployment/governance-api -n governance-production --timeout=300s
+          
+          echo "⚠️ Rolled back to previous version"
+
+      - name: Notify rollback
+        uses: slackapi/slack-github-action@v1.24.0
+        if: env.SLACK_WEBHOOK_URL != ''
+        with:
+          payload: |
+            {
+              "text": "⚠️ Governance OS deployment failed - Rolled back",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Deployment Failed*\n⚠️ Version ${{ github.ref_name }} failed deployment\n✅ Automatically rolled back to previous version"
+                  }
+                }
+              ]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

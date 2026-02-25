@@ -1,0 +1,401 @@
+# ============================================
+# Enterprise Governance OS - Infrastructure Layer
+# Production-Ready Docker Compose
+# ============================================
+
+version: '3.9'
+
+services:
+  # ========================================
+  # CORE SERVICES
+  # ========================================
+  
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: governance-postgres
+    environment:
+      POSTGRES_DB: governance_os
+      POSTGRES_USER: governance_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_MAX_CONNECTIONS: 200
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
+      - ./database/backups:/backups
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U governance_admin"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - governance-network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+  # Redis for caching and pub/sub
+  redis:
+    image: redis:7-alpine
+    container_name: governance-redis
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      - governance-network
+
+  # ========================================
+  # MESSAGE BROKER (Kafka)
+  # ========================================
+  
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: governance-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_log:/var/lib/zookeeper/log
+    networks:
+      - governance-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: governance-kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 6
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - governance-network
+    deploy:
+      resources:
+        limits:
+          cpus: '1'
+          memory: 2G
+
+  # Kafka UI for monitoring
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: governance-kafka-ui
+    depends_on:
+      - kafka
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: governance-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+    networks:
+      - governance-network
+
+  # ========================================
+  # API GATEWAY & LOAD BALANCER
+  # ========================================
+  
+  nginx-gateway:
+    image: nginx:alpine
+    container_name: governance-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - governance-api
+      - identity-service
+    networks:
+      - governance-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M
+
+  # ========================================
+  # GOVERNANCE API SERVICES
+  # ========================================
+  
+  governance-api:
+    build:
+      context: ../services/governance
+      dockerfile: Dockerfile
+    container_name: governance-api
+    environment:
+      DATABASE_URL: postgresql://governance_admin:${POSTGRES_PASSWORD}@postgres:5432/governance_os
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:29092
+      JWT_SECRET: ${JWT_SECRET}
+      LOG_LEVEL: info
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4317
+      OTEL_SERVICE_NAME: governance-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - governance-network
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+
+  identity-service:
+    build:
+      context: ../services/identity
+      dockerfile: Dockerfile
+    container_name: governance-identity
+    environment:
+      DATABASE_URL: postgresql://governance_admin:${POSTGRES_PASSWORD}@postgres:5432/governance_os
+      JWT_SECRET: ${JWT_SECRET}
+      MFA_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - governance-network
+    deploy:
+      replicas: 2
+
+  # ========================================
+  # POLICY ENGINE (OPA)
+  # ========================================
+  
+  opa:
+    image: openpolicyagent/opa:0.58.0
+    container_name: governance-opa
+    command: run --server --config-file=/etc/opa/policies/policy-config.yaml --log-level=info
+    volumes:
+      - ./opa/policies:/policies:ro
+      - ./opa/config:/etc/opa:ro
+    ports:
+      - "8181:8181"
+    networks:
+      - governance-network
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  # ========================================
+  # OBSERVABILITY STACK
+  # ========================================
+  
+  # Prometheus for metrics
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: governance-prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+    networks:
+      - governance-network
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: governance-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - governance-network
+
+  # Tempo for distributed tracing
+  tempo:
+    image: grafana/tempo:2.2.0
+    container_name: governance-tempo
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo-config.yaml:ro
+      - tempo_data:/var/tempo
+    ports:
+      - "4317:4317"  # OTLP receiver
+      - "4318:4318"  # OTLP receiver (gRPC)
+      - "9411:9411"  # Zipkin
+      - "16686:16686"  # Jaeger UI
+    command: -config.file=/etc/tempo-config.yaml
+    networks:
+      - governance-network
+
+  # Loki for centralized logging
+  loki:
+    image: grafana/loki:2.8.0
+    container_name: governance-loki
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    ports:
+      - "3100:3100"
+    networks:
+      - governance-network
+
+  # Fluentd for log aggregation
+  fluentd:
+    image: fluent/fluentd:v1.16-1
+    container_name: governance-fluentd
+    volumes:
+      - ./fluentd/fluent.conf:/etc/fluent/fluent.conf:ro
+      - fluentd_data:/var/log/fluent
+    ports:
+      - "24224:24224"
+      - "24224:24224/udp"
+    networks:
+      - governance-network
+
+  # ========================================
+  # BACKUP & DISASTER RECOVERY
+  # ========================================
+  
+  backup-manager:
+    image: postgres-backup-local:15-alpine
+    container_name: governance-backup
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: governance_os
+      POSTGRES_USER: governance_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: 30
+      CRON_SCHEDULE: "0 2 * * *"  # Daily at 2 AM
+    volumes:
+      - ./database/backups:/backups
+      - ./scripts/backup:/scripts
+    networks:
+      - governance-network
+    depends_on:
+      - postgres
+
+  # ========================================
+  # MONITORING & ALERTING
+  # ========================================
+  
+  alertmanager:
+    image: prom/alertmanager:v0.26.0
+    container_name: governance-alertmanager
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "9093:9093"
+    networks:
+      - governance-network
+
+  # ========================================
+  # SECURITY SERVICES
+  # ========================================
+  
+  vault:
+    image: hashicorp/vault:1.14
+    container_name: governance-vault
+    environment:
+      VAULT_ADDR: http://127.0.0.1:8200
+      VAULT_SEAL_TYPE: shamir
+      VAULT_TOKEN: ${VAULT_TOKEN}
+    volumes:
+      - ./vault/config:/vault/config:ro
+      - vault_data:/vault/data
+    ports:
+      - "8200:8200"
+    cap_add:
+      - IPC_LOCK
+    networks:
+      - governance-network
+
+  # ========================================
+  # NETWORK CONFIGURATION
+  # ========================================
+networks:
+  governance-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+# ========================================
+# VOLUMES
+# ========================================
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  kafka_data:
+    driver: local
+  zookeeper_data:
+    driver: local
+  zookeeper_log:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  tempo_data:
+    driver: local
+  loki_data:
+    driver: local
+  fluentd_data:
+    driver: local
+  alertmanager_data:
+    driver: local
+  vault_data:
+    driver: local

@@ -1,0 +1,162 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Mode Selection Rules",
+  "description": "Rules for automatically selecting the appropriate mode based on project characteristics",
+  "version": "8.1.0",
+  "type": "object",
+  "modes": {
+    "fast-track": {
+      "description": "Fast Track mode for quick deliverables",
+      "keywords": ["hotfix", "minor", "internal", "small", "quick"],
+      "maxSize": "small",
+      "maxImpact": "medium",
+      "minConfidence": 0.9,
+      "discoveryDepth": "lite",
+      "phaseDepth": "lite"
+    },
+    "deep-analysis": {
+      "description": "Deep Analysis mode for complex, high-risk projects",
+      "keywords": ["migration", "refactor", "major", "new", "complex"],
+      "minSize": "medium",
+      "minImpact": "high",
+      "discoveryDepth": "full",
+      "phaseDepth": "full"
+    },
+    "security-first": {
+      "description": "Security-First mode for sensitive systems",
+      "keywords": ["financial", "payment", "security", "critical", "pii", "credit"],
+      "complianceRequired": ["PCI-DSS", "SOC2"],
+      "hasSensitiveData": true,
+      "discoveryDepth": "security-intensive",
+      "phaseDepth": "security-intensive",
+      "requiredChecklists": ["security-review", "threat-modeling", "penetration-testing"]
+    },
+    "compliance": {
+      "description": "Compliance-Focused mode for regulated industries",
+      "keywords": ["regulated", "audit", "compliance", "iso", "gdpr", "pdpa"],
+      "complianceRequired": ["ISO27001", "PDPA", "GDPR", "HIPAA"],
+      "discoveryDepth": "compliance-focused",
+      "phaseDepth": "compliance-focused",
+      "requiredChecklists": ["compliance-audit", "data-privacy", "retention-policy"]
+    },
+    "finops": {
+      "description": "FinOps mode for cost optimization",
+      "keywords": ["cloud", "cost", "optimization", "migration", "saving"],
+      "minCloudCostMonthly": 1000,
+      "discoveryDepth": "cost-intensive",
+      "phaseDepth": "cost-intensive",
+      "requiredChecklists": ["cost-analysis", "right-sizing", "reservation-planning"]
+    },
+    "ai-governance": {
+      "description": "AI Governance mode for AI/ML projects",
+      "keywords": ["ai", "ml", "machine-learning", "model", "prediction", "recommendation"],
+      "hasAI": true,
+      "discoveryDepth": "ai-intensive",
+      "phaseDepth": "ai-intensive",
+      "requiredChecklists": ["bias-testing", "explainability", "model-risk", "drift-detection"]
+    },
+    "multi-team": {
+      "description": "Multi-Team mode for cross-team projects",
+      "keywords": ["integration", "shared", "common", "platform"],
+      "minTeamSize": 3,
+      "isMultiTeam": true,
+      "discoveryDepth": "dependency-intensive",
+      "phaseDepth": "dependency-intensive",
+      "requiredChecklists": ["api-contracts", "shared-library", "integration-testing"]
+    },
+    "lightweight": {
+      "description": "Lightweight mode for small projects",
+      "keywords": ["simple", "poc", "proof-of-concept", "small"],
+      "maxSize": "xs",
+      "maxTeamSize": 2,
+      "discoveryDepth": "minimal",
+      "phaseDepth": "lite"
+    }
+  },
+  "selectionRules": {
+    "primary": [
+      {
+        "condition": {
+          "hasAI": true
+        },
+        "recommend": "ai-governance",
+        "confidence": 0.95
+      },
+      {
+        "condition": {
+          "complianceRequired": {
+            "containsAny": ["PCI-DSS", "SOC2"]
+          }
+        },
+        "recommend": "security-first",
+        "confidence": 0.9
+      },
+      {
+        "condition": {
+          "complianceRequired": {
+            "containsAny": ["ISO27001", "PDPA", "GDPR", "HIPAA"]
+          }
+        },
+        "recommend": "compliance",
+        "confidence": 0.85
+      },
+      {
+        "condition": {
+          "isMultiTeam": true
+        },
+        "recommend": "multi-team",
+        "confidence": 0.9
+      },
+      {
+        "condition": {
+          "projectType": "infrastructure"
+        },
+        "recommend": "finops",
+        "confidence": 0.7
+      }
+    ],
+    "secondary": [
+      {
+        "condition": {
+          "size": "enterprise"
+        },
+        "add": "deep-analysis",
+        "confidence": 0.8
+      },
+      {
+        "condition": {
+          "impact": "critical"
+        },
+        "add": "security-first",
+        "confidence": 0.85
+      },
+      {
+        "condition": {
+          "cloudCostMonthly": {
+            "greaterThan": 5000
+          }
+        },
+        "add": "finops",
+        "confidence": 0.8
+      }
+    ]
+  },
+  "autoSuggestion": {
+    "enabled": true,
+    "threshold": 0.7,
+    "requireHumanApproval": true,
+    "factors": {
+      "projectType": 0.2,
+      "size": 0.15,
+      "impact": 0.2,
+      "complianceRequired": 0.25,
+      "hasAI": 0.1,
+      "isMultiTeam": 0.1
+    }
+  },
+  "overrideRules": {
+    "allowUserOverride": true,
+    "requireJustification": true,
+    "logOverride": true
+  }
+}

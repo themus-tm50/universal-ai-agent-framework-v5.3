@@ -1,0 +1,636 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Governance Telemetry Dashboard Schema v9.0",
+  "description": "Schema for governance telemetry dashboard components and visualization",
+  "version": "9.0.0",
+  "definitions": {
+    "DashboardWidget": {
+      "type": "object",
+      "properties": {
+        "widget_id": {
+          "type": "string",
+          "pattern": "^WIDGET-[A-Z]{3,4}-[0-9]{4}$"
+        },
+        "widget_name": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "widget_type": {
+          "type": "string",
+          "enum": [
+            "RiskHeatmap",
+            "ComplianceScore",
+            "ARBQueue",
+            "KPITrends",
+            "ControlStatus",
+            "RiskDistribution",
+            "ModelPerformance",
+            "ViolationTimeline",
+            "EntityCount",
+            "TrendChart",
+            "AlertList",
+            "MetricCard",
+            "GaugeChart",
+            "BarChart",
+            "PieChart",
+            "LineChart",
+            "Table"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "position": {
+          "type": "object",
+          "properties": {
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "width": { "type": "integer", "minimum": 1, "maximum": 12 },
+            "height": { "type": "integer", "minimum": 1, "maximum": 12 }
+          },
+          "required": ["x", "y", "width", "height"]
+        },
+        "data_source": {
+          "type": "object",
+          "properties": {
+            "entity_type": {
+              "type": "string",
+              "enum": ["Control", "Risk", "Model", "KPI", "All"]
+            },
+            "query_type": {
+              "type": "string",
+              "enum": ["aggregation", "timeseries", "list", "count", "score"]
+            },
+            "filters": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "category": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "date_range": {
+                  "type": "object",
+                  "properties": {
+                    "from": { "type": "string", "format": "date-time" },
+                    "to": { "type": "string", "format": "date-time" }
+                  }
+                },
+                "risk_level": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                },
+                "owner": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              }
+            },
+            "group_by": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "sort": {
+              "type": "object",
+              "properties": {
+                "field": { "type": "string" },
+                "order": { "type": "string", "enum": ["asc", "desc"] }
+              }
+            },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 1000 }
+          },
+          "required": ["entity_type", "query_type"]
+        },
+        "visualization_config": {
+          "type": "object",
+          "properties": {
+            "color_scheme": {
+              "type": "string",
+              "enum": ["default", "risk", "compliance", "performance", "custom"]
+            },
+            "custom_colors": {
+              "type": "object",
+              "properties": {
+                "low": { "type": "string" },
+                "medium": { "type": "string" },
+                "high": { "type": "string" },
+                "critical": { "type": "string" },
+                "good": { "type": "string" },
+                "warning": { "type": "string" },
+                "danger": { "type": "string" }
+              }
+            },
+            "show_legend": { "type": "boolean" },
+            "show_labels": { "type": "boolean" },
+            "show_values": { "type": "boolean" },
+            "enable_drilldown": { "type": "boolean" },
+            "refresh_interval_seconds": { "type": "integer", "minimum": 5 },
+            "time_range": {
+              "type": "string",
+              "enum": ["1h", "24h", "7d", "30d", "90d", "1y", "custom"]
+            }
+          }
+        },
+        "thresholds": {
+          "type": "object",
+          "properties": {
+            "warning": { "type": "number" },
+            "critical": { "type": "number" },
+            "target": { "type": "number" }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "action_type": {
+                "type": "string",
+                "enum": ["navigate", "filter", "export", "alert", "refresh"]
+              },
+              "trigger": {
+                "type": "string",
+                "enum": ["click", "hover", "threshold_breach", "schedule"]
+              },
+              "config": { "type": "object" }
+            }
+          }
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Enterprise_Architect",
+              "Solution_Architect",
+              "Security_Champion",
+              "Risk_Manager",
+              "Compliance_Officer",
+              "AI_Governance_Board",
+              "Executive",
+              "All_Users"
+            ]
+          }
+        }
+      },
+      "required": ["widget_id", "widget_name", "widget_type", "position", "data_source"]
+    },
+    "RiskHeatmapConfig": {
+      "allOf": [
+        { "$ref": "#/definitions/DashboardWidget" },
+        {
+          "properties": {
+            "widget_type": { "const": "RiskHeatmap" },
+            "heatmap_config": {
+              "type": "object",
+              "properties": {
+                "x_axis": {
+                  "type": "object",
+                  "properties": {
+                    "field": { "type": "string", "enum": ["impact", "probability", "category", "owner"] },
+                    "label": { "type": "string" }
+                  }
+                },
+                "y_axis": {
+                  "type": "object",
+                  "properties": {
+                    "field": { "type": "string", "enum": ["impact", "probability", "category", "owner"] },
+                    "label": { "type": "string" }
+                  }
+                },
+                "cell_value": {
+                  "type": "string",
+                  "enum": ["count", "risk_score", "average_impact"]
+                },
+                "color_scale": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "min": { "type": "number" },
+                      "max": { "type": "number" },
+                      "color": { "type": "string" },
+                      "label": { "type": "string" }
+                    }
+                  }
+                },
+                "show_risk_count": { "type": "boolean" },
+                "enable_risk_details": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ComplianceScoreConfig": {
+      "allOf": [
+        { "$ref": "#/definitions/DashboardWidget" },
+        {
+          "properties": {
+            "widget_type": { "const": "ComplianceScore" },
+            "compliance_config": {
+              "type": "object",
+              "properties": {
+                "frameworks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["ISO27001", "PDPA", "GDPR", "PCI_DSS", "HIPAA", "SOC2", "All"]
+                  }
+                },
+                "calculation_method": {
+                  "type": "string",
+                  "enum": ["weighted_average", "simple_average", "critical_controls"]
+                },
+                "show_breakdown": { "type": "boolean" },
+                "show_trend": { "type": "boolean" },
+                "comparison_period": {
+                  "type": "string",
+                  "enum": ["previous_month", "previous_quarter", "previous_year", "target"]
+                },
+                "score_ranges": {
+                  "type": "object",
+                  "properties": {
+                    "excellent": { "type": "number", "minimum": 90, "maximum": 100 },
+                    "good": { "type": "number", "minimum": 70, "maximum": 89 },
+                    "fair": { "type": "number", "minimum": 50, "maximum": 69 },
+                    "poor": { "type": "number", "minimum": 0, "maximum": 49 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ARBQueueConfig": {
+      "allOf": [
+        { "$ref": "#/definitions/DashboardWidget" },
+        {
+          "properties": {
+            "widget_type": { "const": "ARBQueue" },
+            "arb_config": {
+              "type": "object",
+              "properties": {
+                "queue_types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": ["pending", "in_review", "approved", "rejected", "escalated"]
+                  }
+                },
+                "show_priority": { "type": "boolean" },
+                "show_submitter": { "type": "boolean" },
+                "show_submitted_date": { "type": "boolean" },
+                "show_estimated_review_time": { "type": "boolean" },
+                "enable_sorting": { "type": "boolean" },
+                "enable_filtering": { "type": "boolean" },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "id",
+                      "title",
+                      "submitter",
+                      "submitted_date",
+                      "priority",
+                      "status",
+                      "reviewer",
+                      "estimated_completion",
+                      "actions"
+                    ]
+                  }
+                },
+                "sla_config": {
+                  "type": "object",
+                  "properties": {
+                    "standard_sla_hours": { "type": "integer" },
+                    "urgent_sla_hours": { "type": "integer" },
+                    "critical_sla_hours": { "type": "integer" },
+                    "show_sla_status": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "KPITrendsConfig": {
+      "allOf": [
+        { "$ref": "#/definitions/DashboardWidget" },
+        {
+          "properties": {
+            "widget_type": { "const": "KPITrends" },
+            "kpi_config": {
+              "type": "object",
+              "properties": {
+                "kpis_to_display": {
+                  "type": "array",
+                  "items": { "type": "string", "pattern": "^KPI-[A-Z]{3,4}-[0-9]{4}$" }
+                },
+                "chart_type": {
+                  "type": "string",
+                  "enum": ["line", "area", "bar", "mixed"]
+                },
+                "time_granularity": {
+                  "type": "string",
+                  "enum": ["hourly", "daily", "weekly", "monthly"]
+                },
+                "show_target_line": { "type": "boolean" },
+                "show_threshold_bands": { "type": "boolean" },
+                "enable_comparison": { "type": "boolean" },
+                "comparison_type": {
+                  "type": "string",
+                  "enum": ["previous_period", "target", "benchmark"]
+                },
+                "aggregation_method": {
+                  "type": "string",
+                  "enum": ["average", "sum", "latest", "min", "max"]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "dashboard_id": {
+      "type": "string",
+      "pattern": "^DASH-[A-Z]{3,4}-[0-9]{4}$"
+    },
+    "dashboard_name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 100
+    },
+    "description": {
+      "type": "string"
+    },
+    "dashboard_type": {
+      "type": "string",
+      "enum": [
+        "Executive",
+        "Operational",
+        "Security",
+        "Compliance",
+        "AI_Governance",
+        "Risk_Management",
+        "Custom"
+      ]
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "columns": { "type": "integer", "enum": [12] },
+        "row_height": { "type": "integer", "minimum": 50 },
+        "responsive_breakpoints": {
+          "type": "object",
+          "properties": {
+            "mobile": { "type": "integer" },
+            "tablet": { "type": "integer" },
+            "desktop": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "widgets": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/definitions/DashboardWidget" },
+          { "$ref": "#/definitions/RiskHeatmapConfig" },
+          { "$ref": "#/definitions/ComplianceScoreConfig" },
+          { "$ref": "#/definitions/ARBQueueConfig" },
+          { "$ref": "#/definitions/KPITrendsConfig" }
+        ]
+      }
+    },
+    "filters": {
+      "type": "object",
+      "properties": {
+        "global_date_range": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "default_value": { "type": "string", "enum": ["24h", "7d", "30d", "90d", "1y"] }
+          }
+        },
+        "global_entity_filter": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "entity_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["Control", "Risk", "Model", "KPI"]
+              }
+            }
+          }
+        },
+        "global_status_filter": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "refresh_config": {
+      "type": "object",
+      "properties": {
+        "auto_refresh": { "type": "boolean" },
+        "refresh_interval_seconds": { "type": "integer", "minimum": 5 },
+        "refresh_on_focus": { "type": "boolean" },
+        "background_refresh": { "type": "boolean" }
+      }
+    },
+    "alert_config": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "alert_rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule_id": { "type": "string" },
+              "rule_name": { "type": "string" },
+              "condition": {
+                "type": "object",
+                "properties": {
+                  "widget_id": { "type": "string" },
+                  "metric": { "type": "string" },
+                  "operator": {
+                    "type": "string",
+                    "enum": ["gt", "lt", "eq", "gte", "lte", "between"]
+                  },
+                  "value": { "type": "number" }
+                }
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["info", "warning", "critical"]
+              },
+              "notification_channels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["Email", "Slack", "Teams", "InApp", "SMS"]
+                }
+              },
+              "recipients": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "type": "string", "enum": ["user", "role", "group"] },
+                    "value": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "view_roles": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "edit_roles": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "admin_roles": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "share_enabled": { "type": "boolean" },
+        "export_enabled": { "type": "boolean" },
+        "public_access": { "type": "boolean" }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "created_by": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_by": { "type": "string" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "is_default": { "type": "boolean" },
+        "is_template": { "type": "boolean" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  },
+  "required": [
+    "dashboard_id",
+    "dashboard_name",
+    "dashboard_type",
+    "layout",
+    "widgets"
+  ],
+  "examples": [
+    {
+      "dashboard_id": "DASH-EXEC-0001",
+      "dashboard_name": "Executive Governance Overview",
+      "dashboard_type": "Executive",
+      "layout": {
+        "columns": 12,
+        "row_height": 80
+      },
+      "widgets": [
+        {
+          "widget_id": "WIDGET-COMP-0001",
+          "widget_name": "Overall Compliance Score",
+          "widget_type": "ComplianceScore",
+          "position": { "x": 0, "y": 0, "width": 4, "height": 3 },
+          "data_source": {
+            "entity_type": "Control",
+            "query_type": "score",
+            "filters": { "status": ["Active", "Approved"] }
+          },
+          "visualization_config": {
+            "color_scheme": "compliance",
+            "show_trend": true
+          }
+        },
+        {
+          "widget_id": "WIDGET-RISK-0001",
+          "widget_name": "Risk Heatmap",
+          "widget_type": "RiskHeatmap",
+          "position": { "x": 4, "y": 0, "width": 8, "height": 6 },
+          "data_source": {
+            "entity_type": "Risk",
+            "query_type": "aggregation",
+            "filters": { "status": ["Active", "Approved"] }
+          },
+          "heatmap_config": {
+            "x_axis": { "field": "impact", "label": "Impact" },
+            "y_axis": { "field": "probability", "label": "Probability" },
+            "cell_value": "count",
+            "color_scale": [
+              { "min": 1, "max": 5, "color": "#4CAF50", "label": "Low" },
+              { "min": 6, "max": 15, "color": "#FF9800", "label": "Medium" },
+              { "min": 16, "max": 25, "color": "#F44336", "label": "High" }
+            ]
+          }
+        },
+        {
+          "widget_id": "WIDGET-ARB-0001",
+          "widget_name": "ARB Review Queue",
+          "widget_type": "ARBQueue",
+          "position": { "x": 0, "y": 3, "width": 4, "height": 6 },
+          "data_source": {
+            "entity_type": "All",
+            "query_type": "list",
+            "filters": { "status": ["pending", "in_review"] }
+          },
+          "arb_config": {
+            "queue_types": ["pending", "in_review", "escalated"],
+            "show_priority": true,
+            "show_sla_status": true,
+            "sla_config": {
+              "standard_sla_hours": 48,
+              "urgent_sla_hours": 24,
+              "critical_sla_hours": 4
+            }
+          }
+        },
+        {
+          "widget_id": "WIDGET-KPI-0001",
+          "widget_name": "Key Performance Trends",
+          "widget_type": "KPITrends",
+          "position": { "x": 0, "y": 9, "width": 12, "height": 4 },
+          "data_source": {
+            "entity_type": "KPI",
+            "query_type": "timeseries",
+            "filters": { "status": ["Active"] }
+          },
+          "kpi_config": {
+            "chart_type": "line",
+            "time_granularity": "daily",
+            "show_target_line": true,
+            "show_threshold_bands": true
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+[tool.poetry]
+name = "universal-ai-agent-framework"
+version = "5.3.1"
+description = "Enterprise AI-Agent Governance Framework with Multi-Agent Orchestration"
+authors = ["Surasak Srisa-ard <surasak.srisa-ard@enterprise.com>"]
+license = "Enterprise License"
+readme = "README.md"
+packages = [{include = "governance_kernel"}]
+
+[tool.poetry.dependencies]
+python = "^3.10"
+asyncpg = "^0.29.0"
+aiokafka = "^0.12.0"
+redis = "^5.0.3"
+pydantic = "^2.5.3"
+python-jose = {extras = ["cryptography"], version = "^3.3.0"}
+passlib = {extras = ["bcrypt"], version = "^1.7.4"}
+python-multipart = "^0.0.9"
+python-dateutil = "^2.8.2"
+watchdog = "^3.0.0"
+cryptography = "^41.0.7"
+pyyaml = "^6.0.1"
+jinja2 = "^3.1.2"
+aiofiles = "^23.2.1"
+uvicorn = "^0.25.0"
+fastapi = "^0.104.1"
+alembic = "^1.13.1"
+sqlalchemy = "^2.0.25"
+pytest = "^7.4.4"
+pytest-asyncio = "^0.23.5"
+pytest-cov = "^4.1.0"
+httpx = "^0.27.0"
+pyjwt = "^2.8.0"
+oauthlib = "^3.2.2"
+requests-oauthlib = "^1.3.1"
+python-keycloak = "^2.6.0"
+prometheus-client = "^0.19.0"
+python-dotenv = "^1.0.1"
+typer = "^0.12.3"
+loguru = "^0.7.2"
+tenacity = "^8.2.3"
+black = "^24.2.0"
+ruff = "^0.1.8"
+mypy = "^1.8.0"
+pre-commit = "^3.6.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4.4"
+pytest-asyncio = "^0.23.5"
+pytest-cov = "^4.1.0"
+httpx = "^0.27.0"
+black = "^24.2.0"
+ruff = "^0.1.8"
+mypy = "^1.8.0"
+pre-commit = "^3.6.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+select = ["E", "W", "F", "I", "B", "C", "UP", "ANN", "ARG", "RET", "SIM", "TID", "PTH"]
+ignore = ["E501", "B018"]
+exclude = [
+    ".git",
+    "__pycache__",
+    "docs/source/conf.py",
+    "old",
+    "build",
+    "dist",
+    "migrations",
+    "tests"
+]
+line-length = 120
+
+[tool.ruff.per-file-ignores]
+"__init__.py" = ["F401"]
+
+[tool.mypy]
+mypy_path = "src"
+files = ["governance_kernel"]
+ignore_missing_imports = true
+show_error_codes = true
+disallow_any_generics = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_return_any = true
+
+[tool.pytest.ini_options]
+addopts = "-v --cov=governance_kernel --cov-report=term-missing"
+python_files = "test_*.py"

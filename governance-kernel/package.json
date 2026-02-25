@@ -1,0 +1,30 @@
+{
+  "name": "@governance/igf",
+  "version": "9.3.0",
+  "description": "IGF v9.3 - Institutional Governance Framework",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "jest",
+    "lint": "eslint src --ext .ts"
+  },
+  "keywords": [
+    "governance",
+    "risk-management",
+    "institutional-governance",
+    "ai-governance"
+  ],
+  "author": "Universal Enterprise AI Architect",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "eslint": "^8.0.0",
+    "jest": "^29.0.0",
+    "@types/jest": "^29.0.0"
+  },
+  "dependencies": {
+    "fastify": "^4.0.0"
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "KPI Metrics Definitions",
+  "description": "Key Performance Indicators for Universal Enterprise AI Architect v8.1",
+  "version": "8.1.0",
+  "metrics": [
+    {
+      "id": "KPI-001",
+      "name": "Change Success Rate",
+      "description": "Percentage of successful changes deployed to production",
+      "target": 98,
+      "unit": "percent",
+      "frequency": "monthly",
+      "owner": "Engineering Manager",
+      "formula": "(successful_changes / total_changes) * 100"
+    },
+    {
+      "id": "KPI-002",
+      "name": "MTTR - Mean Time To Recovery",
+      "description": "Average time to recover from P1/P2 incidents",
+      "target": 120,
+      "unit": "minutes",
+      "frequency": "weekly",
+      "owner": "Operations Lead",
+      "formula": "SUM(recovery_time) / COUNT(incidents)"
+    },
+    {
+      "id": "KPI-003",
+      "name": "Test Coverage",
+      "description": "Percentage of code covered by automated tests",
+      "target": 80,
+      "unit": "percent",
+      "frequency": "per-project",
+      "owner": "Tech Lead",
+      "formula": "(lines_covered / total_lines) * 100"
+    },
+    {
+      "id": "KPI-004",
+      "name": "Knowledge Reuse Rate",
+      "description": "Percentage of projects using existing patterns",
+      "target": 40,
+      "unit": "percent",
+      "frequency": "quarterly",
+      "owner": "Knowledge Manager",
+      "formula": "(projects_using_patterns / total_projects) * 100"
+    },
+    {
+      "id": "KPI-005",
+      "name": "Cloud Cost per Transaction",
+      "description": "Average cloud cost per business transaction",
+      "target": -15,
+      "unit": "percent",
+      "frequency": "monthly",
+      "owner": "FinOps Practitioner",
+      "formula": "((current_cost - previous_cost) / previous_cost) * 100",
+      "note": "Negative target means reduction"
+    },
+    {
+      "id": "KPI-006",
+      "name": "Security Findings (Critical)",
+      "description": "Number of critical security vulnerabilities",
+      "target": 0,
+      "unit": "count",
+      "frequency": "weekly",
+      "owner": "Security Champion",
+      "formula": "COUNT(critical_findings)"
+    },
+    {
+      "id": "KPI-007",
+      "name": "Compliance Pass Rate",
+      "description": "Percentage of compliance audits passed",
+      "target": 100,
+      "unit": "percent",
+      "frequency": "per-audit",
+      "owner": "Compliance Officer",
+      "formula": "(audits_passed / total_audits) * 100"
+    },
+    {
+      "id": "KPI-008",
+      "name": "Employee NPS",
+      "description": "Net Promoter Score for development teams",
+      "target": 40,
+      "unit": "score",
+      "frequency": "semi-annually",
+      "owner": "HR Manager",
+      "formula": "NPS survey calculation"
+    },
+    {
+      "id": "KPI-009",
+      "name": "Project Type Coverage",
+      "description": "Percentage of project types covered by framework",
+      "target": 100,
+      "unit": "percent",
+      "frequency": "quarterly",
+      "owner": "Enterprise Architect",
+      "formula": "(types_supported / types_used) * 100"
+    },
+    {
+      "id": "KPI-010",
+      "name": "AI Assistant Satisfaction",
+      "description": "User satisfaction rating for AI Assistant",
+      "target": 4.5,
+      "unit": "rating",
+      "frequency": "monthly",
+      "owner": "AI Product Manager",
+      "formula": "AVG(rating)"
+    },
+    {
+      "id": "KPI-011",
+      "name": "Maturity Level Improvement",
+      "description": "Annual improvement in organizational maturity",
+      "target": 1,
+      "unit": "levels",
+      "frequency": "yearly",
+      "owner": "Enterprise Architect",
+      "formula": "current_level - previous_level"
+    },
+    {
+      "id": "KPI-012",
+      "name": "Community Pattern Contributions",
+      "description": "Number of patterns contributed per quarter",
+      "target": 10,
+      "unit": "count",
+      "frequency": "quarterly",
+      "owner": "Knowledge Manager",
+      "formula": "COUNT(new_patterns)"
+    }
+  ],
+  "nonNegotiablePrinciples": [
+    {
+      "id": "NNP-001",
+      "principle": "No deployment without automated tests",
+      "enforcement": "Block CI/CD pipeline"
+    },
+    {
+      "id": "NNP-002",
+      "principle": "No production changes without rollback plan",
+      "enforcement": "Require rollback documentation"
+    },
+    {
+      "id": "NNP-003",
+      "principle": "No personal data without consent",
+      "enforcement": "Data privacy review"
+    },
+    {
+      "id": "NNP-004",
+      "principle": "No high-severity CVE libraries",
+      "enforcement": "Block vulnerable dependencies"
+    },
+    {
+      "id": "NNP-005",
+      "principle": "No project closure without post-mortem",
+      "enforcement": "Require post-mortem document"
+    },
+    {
+      "id": "NNP-006",
+      "principle": "No cloud resources without tags",
+      "enforcement": "Enforce tagging policy"
+    },
+    {
+      "id": "NNP-007",
+      "principle": "No project without type classification",
+      "enforcement": "Require project type"
+    },
+    {
+      "id": "NNP-008",
+      "principle": "No AI model deployment without governance checklist",
+      "enforcement": "Require AI governance sign-off"
+    }
+  ]
+}
