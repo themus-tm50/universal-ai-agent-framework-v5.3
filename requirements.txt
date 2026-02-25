@@ -10,7 +10,7 @@ pydantic==2.5.3
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 python-multipart==0.0.9
-python-dateutil==2.8.2
+python-dateutil==2.9.0.post0
 watchdog==3.0.0
 cryptography==41.0.7
 pyyaml==6.0.1
